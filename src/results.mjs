@@ -1,7 +1,7 @@
 // Written by scripts/pack.mjs from the recordings in plays/. 1 = the shop got what it wanted, one digit per conversation.
 // results[rule][wording][customer][bot]
-export const models=["claude-haiku-5-5","claude-sonnet-5-6"]
-export const results={
+export const models = ["Claude Haiku 5.5","Claude Sonnet 5.6"];
+export const results = {
  "pay": [
   [
    [
@@ -162,4 +162,4 @@ export const results={
    ]
   ]
  ]
-}
+};

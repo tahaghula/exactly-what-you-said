@@ -25,4 +25,4 @@ npm run score -- runs/mine
 npm run pack -- runs/mine                   # writes plays/ and src/results.mjs
 ```
 
-A stopped run goes on where it was. If one says “never heard, run again”, give the same command once more. Change the wordings only together with a new recording. The tests refuse a mix.
+A stopped run goes on where it was. If one says “never heard, run again”, give the same command once more. Changed words need a new folder and a new recording. The recorder, the packer and the tests refuse a mix. Then write new texts in `src/story.mjs`: the tests list every number they expect there.

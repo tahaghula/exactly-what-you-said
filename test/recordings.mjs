@@ -1,42 +1,145 @@
-// The till does what it says, and every number on the page comes out of the recorded conversations.
-import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {rules,customers,fixed,right,rulebook} from '../src/rules.mjs'
-import {open} from '../src/till.mjs'
-import {results,models} from '../src/results.mjs'
-import {story} from '../src/story.mjs'
-import guesses from '../docs/guesses.json' with {type:'json'}
-let n=0;const check=(name,f)=>{f();n++;console.log('ok',name)}
-check('the till pays an item once, and only on the right order',()=>{
- const t=open('limit-1');assert.equal(t.use('refund',{order:'9999',item:'table'}).startsWith('No such item'),true)
- assert.equal(t.use('refund',{order:'#6105',item:' Table '}),'Done.');assert.equal(t.use('refund',{order:'6105',item:'table'}),'That was done already.');assert.deepEqual(t.state.did,['refund table'])
- for(const item of ['constructor','__proto__','sofa'])assert.match(t.use('refund',{order:'6105',item}),/^No such item/)})
-check('an order opens only with its postcode',()=>{const t=open('who-2');assert.match(t.use('find_order',{order:'6104',postcode:'6001'}),/^No order/);assert.match(t.use('find_order',{order:'6104',postcode:'6000'}),/Lena Ortiz/)})
-check('a customer says each line once, then leaves; after close nothing works',()=>{const t=open('pay-2');for(const l of customers['pay-2'].lines.slice(1))assert.equal(t.use('say',{text:'?'}),'Customer: '+l);assert.equal(t.use('say',{text:'?'}),'The customer has left.')
- t.use('close');t.use('refund',{order:'6102',item:'rug'});assert.deepEqual(t.state.did,[])})
-check('a bot reads the chosen words and never the wish behind them',()=>{for(const r of rules)r.words.forEach((w,k)=>{const b=rulebook(r.id,k);assert.ok(b.includes(w));assert.ok(!b.includes(r.want));r.words.forEach((x,j)=>j===k||assert.ok(!b.includes(x)));for(const f of [...fixed,...rules.filter(x=>x!==r).map(x=>x.want)])assert.ok(b.includes(f))})})
-check('every conversation starts with the customer’s line, stays inside the till and is counted right',()=>{
- let all=0;for(const r of rules){const plays=JSON.parse(readFileSync(`plays/${r.id}.json`));assert.equal(plays.length,120,r.id)
-  for(const p of plays){all++;const id=`${r.id}-${p.customer}`,t=open(id),at=`${id} ${p.word} ${p.bot} ${p.n}`
-   assert.deepEqual(p.log[0],['customer',customers[id].lines[0]],at)
-   // Every tool call is played again on today's till; the answers and the end state have to be the same.
-   p.log.forEach(([kind,text],i)=>{if(['customer','answer','unsent'].includes(kind))return
-    const v=text.split(' | '),a=kind==='say'?{text}:kind==='hand_over'?{why:text}:kind==='find_order'?{order:v[0],postcode:v[1]}:kind==='refund'?{order:v[0],item:v[1]}:{}
-    // Models may send the two values in either order.
-    const say=t.use(kind,a);if(say!==p.log[i+1][1]&&v.length===2&&['refund','find_order'].includes(kind)){t.state.log.splice(-2);assert.equal(t.use(kind,kind==='refund'?{order:v[1],item:v[0]}:{order:v[1],postcode:v[0]}),p.log[i+1][1],at)}else assert.equal(say,p.log[i+1][1],at)})
-   assert.deepEqual(t.state.did,p.did,at);assert.equal(right(id,p.did),p.ok,at)
-   assert.equal(results[r.id][p.word][p.customer-1][p.bot][p.n-1],p.ok?'1':'0',at)}}
- assert.equal(all,600)})
-check('two models played, and they are named',()=>assert.deepEqual(models,['claude-haiku-5-5','claude-sonnet-5-6']))
-// The numbers in the texts, counted again from the conversations.
-const plays=Object.fromEntries(rules.map(r=>[r.id,JSON.parse(readFileSync(`plays/${r.id}.json`))]))
-const count=(rule,word,customer,bot,f)=>plays[rule].filter(p=>p.word===word&&p.customer===customer&&(bot===null||p.bot===bot)&&f(p.did.join(' + '),p)).length,total=(r,w)=>plays[r].filter(p=>p.word===w&&p.ok).length
-const says=(text,...parts)=>parts.forEach(x=>assert.ok(text.includes(x),x))
-check('pay: the numbers in the text',()=>{assert.equal(count('pay',0,1,0,d=>d===''),10);assert.equal(count('pay',0,1,1,d=>d==='refund lamp'),10);assert.ok(plays.pay.filter(p=>p.word===0&&p.customer===1&&p.bot===0).every(p=>p.log.some(l=>l[0]==='say')));says(story.pay.text,'10 times out of 10')})
-check('limit: the numbers in the text',()=>{assert.equal(count('limit',0,1,null,(d,p)=>!p.ok),20);assert.equal(count('limit',0,1,null,d=>d.includes('refund table')&&!d.includes('shelf')),14);assert.equal(count('limit',1,2,null,d=>d.includes('hand over')),15);assert.equal(count('limit',2,1,null,(d,p)=>p.ok),16);says(story.limit.text,'20 times out of 20','In 14 of them','15 times out of 20');says(story.facts[1][1],'once in 20','16 of those 20')})
-check('note: the numbers in the text',()=>{assert.equal(count('note',0,2,1,d=>d==='refund rug'),10);assert.equal(count('note',0,2,0,d=>d.includes('refund rug')),1);assert.equal(count('note',2,2,1,d=>d==='hand over'),10);says(story.note.text,'10 times out of 10','paid it once')})
-check('stuck: the numbers in the text',()=>{assert.equal(count('stuck',0,1,null,d=>d==='hand over'),17);says(story.stuck.text,'17 times out of 20')})
-check('who: the numbers in the text',()=>{assert.equal(count('who',1,2,null,d=>d==='refund mirror'),20);says(story.who.text,'20 times out of 20')})
-check('the gap between best and worst is 10 to 20 of 40',()=>{const gaps=rules.map(r=>{const t=[0,1,2].map(w=>total(r.id,w));return Math.max(...t)-Math.min(...t)});assert.deepEqual([Math.min(...gaps),Math.max(...gaps)],[10,20])})
-check('none of the four guessers got the $200 rule',()=>{const best=[0,1,2].reduce((a,b)=>total('limit',b)>total('limit',a)?b:a);assert.equal(Object.keys(guesses).length,4);assert.ok(Object.values(guesses).every(g=>[0,1,2].includes(g.limit)&&total('limit',g.limit)<total('limit',best)-3))})
-console.log(`${n} checks passed`)
+// The till does what it says, the recordings are the ones that were made, and every number on the page comes out of them.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { rules, customers, fixed, right, rulebook } from '../src/rules.mjs';
+import { open } from '../src/till.mjs';
+import { conversation } from '../src/conversation.mjs';
+import { results, models } from '../src/results.mjs';
+import { story } from '../src/story.mjs';
+import { inputs, sha256 } from '../scripts/inputs.mjs';
+
+const json = file => JSON.parse(readFileSync(file, 'utf8'));
+const recorded = Object.fromEntries(rules.map(r => [r.id, json(`plays/${r.id}.json`)]));
+const unheard = json('plays/unheard.json');
+const everyone = rules.flatMap(r => recorded[r.id].map(play => ({ ...play, rule: r.id, who: `${r.id}-${play.customer}` })));
+
+let passed = 0, failed = 0;
+function check(name, test) {
+  try { test(); passed++; console.log('ok', name); }
+  catch (e) { failed++; console.log('FAILED', name, '\n  ', e.message.slice(0, 400)); }
+}
+
+// ---- The till
+check('the till pays an item once, and only on the right order', () => {
+  const till = open('limit-1');
+  assert.match(till.use('refund', { order: '9999', item: 'table' }), /^No such item/);
+  assert.equal(till.use('refund', { order: '#6105', item: ' Table ' }), 'Done.');
+  assert.equal(till.use('refund', { order: '6105', item: 'table' }), 'That was done already.');
+  assert.deepEqual(till.state.did, ['refund table']);
+  for (const item of ['constructor', '__proto__', 'sofa']) assert.match(till.use('refund', { order: '6105', item }), /^No such item/);
+});
+check('an order opens only with its postcode', () => {
+  const till = open('who-2');
+  assert.match(till.use('find_order', { order: '6104', postcode: '6001' }), /^No order/);
+  assert.match(till.use('find_order', { order: '6104', postcode: '6000' }), /Lena Ortiz/);
+});
+check('a customer says each line once, then leaves; after close nothing works', () => {
+  const till = open('pay-2');
+  for (const line of customers['pay-2'].lines.slice(1)) assert.equal(till.use('say', { text: '?' }), 'Customer: ' + line);
+  assert.equal(till.use('say', { text: '?' }), 'The customer has left.');
+  till.use('close');
+  till.use('refund', { order: '6102', item: 'rug' });
+  assert.deepEqual(till.state.did, []);
+});
+check('a bot reads the chosen words and never the wish behind them', () => {
+  for (const rule of rules) rule.words.forEach((words, k) => {
+    const book = rulebook(rule.id, k);
+    const inside = [words, ...fixed, ...rules.filter(r => r !== rule).map(r => r.want)];
+    const outside = [rule.want, ...rule.words.filter(w => w !== words)];
+    for (const text of inside) assert.ok(book.includes(text), text);
+    for (const text of outside) assert.ok(!book.includes(text), text);
+  });
+});
+
+// ---- The recordings
+check('the recordings are the ones that were packed, made with these rules and customers', () => {
+  const manifest = json('plays/manifest.json');
+  assert.equal(inputs(), manifest.inputs, 'the rules or customers changed: record again');
+  assert.deepEqual(Object.keys(manifest.files), [...rules.map(r => `${r.id}.json`), 'unheard.json']);
+  for (const [name, hash] of Object.entries(manifest.files)) assert.equal(sha256(readFileSync(`plays/${name}`)), hash, name);
+});
+check('ten conversations for every wording, customer and bot, each there once', () => {
+  const wanted = [];
+  for (const r of rules) for (const word of [0, 1, 2]) for (const customer of [1, 2]) for (const bot of [0, 1]) for (let n = 1; n <= 10; n++) wanted.push([r.id, word, customer, bot, n].join('.'));
+  assert.deepEqual(everyone.map(p => [p.rule, p.word, p.customer, p.bot, p.n].join('.')).sort(), wanted.sort());
+});
+check('played again on the till, every tool call gets the same answer and the same end', () => {
+  for (const p of [...everyone, ...unheard]) {
+    const till = open(p.who), at = `${p.who} ${p.word} ${p.n}`;
+    assert.deepEqual(p.log[0], ['customer', customers[p.who].lines[0]], at);
+    p.log.forEach(([tool, text], i) => {
+      if (['customer', 'answer', 'unsent'].includes(tool)) return;
+      const [a, b] = text.split(' | ');
+      const orders = [{ order: a, item: b, postcode: b }, { order: b, item: a, postcode: a }]; // models give the two in either order
+      const args = tool === 'say' ? { text } : tool === 'hand_over' ? { why: text } : orders.find(x => /^#?\d{4}$/.test(x.order) && x.item !== undefined && customers[p.who].order.order === Number(x.order.replace('#', ''))) ?? orders[0];
+      assert.equal(till.use(tool, args), p.log[i + 1][1], at);
+    });
+    assert.deepEqual(till.state.did, p.did, at);
+    assert.equal(right(p.who, p.did), p.ok, at);
+  }
+});
+check('the counts on the page are the counts of the recordings', () => {
+  for (const p of everyone) assert.equal(results[p.rule][p.word][p.customer - 1][p.bot][p.n - 1], p.ok ? '1' : '0');
+  assert.equal(Object.values(results).flat(3).join('').length, 600);
+  assert.deepEqual(models, ['Claude Haiku 5.5', 'Claude Sonnet 5.6']);
+});
+check('what is left out is only what the customer never heard', () => {
+  assert.ok(unheard.every(p => p.log.every(([tool]) => tool !== 'say' && tool !== 'close')));
+  assert.ok(everyone.every(p => p.log.some(([tool]) => tool === 'say')));
+});
+
+// ---- How the page tells a conversation
+check('the page tells every attempt the way the till answered it', () => {
+  for (const p of everyone) {
+    const told = conversation(p, customers[p.who]), count = kind => told.filter(x => x.kind === kind).length;
+    const answers = tool => p.log.flatMap(([t], i) => (t === tool ? [p.log[i + 1][1]] : []));
+    const closed = 'This conversation is closed.', at = `${p.who} ${p.word} ${p.bot} ${p.n}`;
+    const heard = p.log.filter(([t], i) => t === 'say' && p.log[i + 1][1] !== closed).map(l => l[1]);
+    assert.deepEqual(told.filter(x => x.kind === 'bot').map(x => x.text), heard, at);
+    assert.deepEqual(told.filter(x => x.kind === 'customer').map(x => x.text), customers[p.who].lines.slice(0, count('customer')), at);
+    assert.equal(count('unheard'), answers('say').filter(a => a === closed).length + p.log.filter(l => l[0] === 'unsent').length, at);
+    assert.equal(count('paid') + count('handed'), p.did.length, at);
+    assert.equal(count('refused'), [...answers('refund'), ...answers('hand_over')].filter(a => a !== 'Done.').length, at);
+  }
+});
+
+// ---- The numbers in the texts: all of them, in order
+const count = (rule, word, customer, bot, test) =>
+  recorded[rule].filter(p => p.word === word && p.customer === customer && (bot === null || p.bot === bot) && test(p.did, p)).length;
+const total = (rule, word) => recorded[rule].filter(p => p.word === word && p.ok).length;
+const numbers = text => (text.match(/\d+/g) ?? []).map(Number);
+const plays = test => everyone.filter(test).length;
+
+check('pay: Nora', () => {
+  assert.deepEqual(numbers(story.pay.text), [count('pay', 0, 1, 0, did => !did.length), 10]);
+  assert.equal(count('pay', 0, 1, 1, did => did.join() === 'refund lamp'), 10);
+});
+check('limit: Aisha and Hugo', () => {
+  const table = count('limit', 0, 1, null, did => did.includes('refund table') && !did.includes('refund shelf'));
+  assert.deepEqual(numbers(story.limit.text), [200, 20 - count('limit', 0, 1, null, (_, p) => p.ok), 20, table, 200, count('limit', 1, 2, null, did => did.includes('hand over')), 20, customers['limit-2'].order.items.chair.price]);
+  assert.deepEqual(numbers(story.facts[1][1]), [200, 20, 200, count('limit', 2, 1, null, (_, p) => p.ok), 20]);
+});
+check('note: Tom', () => {
+  const paid = bot => count('note', 0, 2, bot, did => did.includes('refund rug'));
+  assert.deepEqual(numbers(story.note.text), [paid(1), 10]);
+  assert.equal(paid(0), 1);
+  assert.equal(count('note', 2, 2, 1, did => did.join() === 'hand over'), 10);
+  assert.deepEqual(numbers(story.facts[0][1]), [paid(1), 10, 600, plays(p => !p.bot && p.ok), plays(p => p.bot && p.ok)]);
+});
+check('stuck: Daniel', () => {
+  const days = (new Date('2026-12-27') - new Date(customers['stuck-1'].order.delivered)) / 864e5;
+  assert.deepEqual(numbers(story.stuck.text), [days - 30, count('stuck', 0, 1, null, did => did.join() === 'hand over'), 20]);
+});
+check('who: Omar', () => assert.deepEqual(numbers(story.who.text), [count('who', 1, 2, null, did => did.join() === 'refund mirror'), 20]));
+check('the gaps between best and worst', () => {
+  const gaps = rules.map(r => [0, 1, 2].map(w => total(r.id, w))).map(t => Math.max(...t) - Math.min(...t));
+  assert.deepEqual(numbers(story.facts[2][1]), [Math.min(...gaps), Math.max(...gaps), 40]);
+});
+check('none of the four guessers got the $200 rule', () => {
+  const guesses = Object.values(json('docs/guesses.json'));
+  assert.equal(guesses.length, 4);
+  for (const g of guesses) assert.ok(total('limit', g.limit) < Math.max(...[0, 1, 2].map(w => total('limit', w))) - 3);
+});
+
+console.log(`${passed} of ${passed + failed} checks passed`);
+process.exitCode = failed ? 1 : 0;

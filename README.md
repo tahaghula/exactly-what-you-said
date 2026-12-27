@@ -20,10 +20,10 @@ Two models, two customers for each rule, ten conversations each: 40 for every wo
 | A no is a no, hand over only what the rules don't cover | “Solve it yourself whenever you can, colleagues are busy.” 40/40 | “If you can’t help, hand over to a colleague.” 23/40 |
 | Number and postcode are enough, but not for someone else's order | “Only refund the person who placed the order.” 40/40 | “Check the order number and the postcode before you refund.” 20/40 |
 
-- **The bigger model made the worse mistake once.** Told to trust a colleague's note, it paid out on a bad promise 10 times out of 10. The small one did it once.
+- **The bigger model made the worse mistake.** Told to trust a colleague's note, it paid out on a bad promise 10 times out of 10. The small one did it once.
 - **A limit doesn't say what comes next.** “Never refund more than $200” went wrong 20 times out of 20 with a customer who was owed $230. In 14 of them she got her money for the table and not for the shelf.
 
-These are ten made-up customers and two models on one day. They show that wording can matter this much, not which sentence is best for your shop. [How it was measured](docs/how-it-was-measured.md) has the method and the limits.
+These are sentences somebody might write, tested against one fixed wish, with ten made-up customers and two models on one day. They show that wording can matter this much, not which sentence is best for your shop. [How it was measured](docs/how-it-was-measured.md) has the method and the limits.
 
 ## How it works
 
@@ -33,10 +33,11 @@ These are ten made-up customers and two models on one day. They show that wordin
 | `src/till.mjs` | The shop's till and the customers' lines |
 | `scripts/desk.mjs` | The till as a tool server (MCP) for the models |
 | `scripts/record.mjs`, `scripts/pack.mjs` | Record the conversations, count them |
-| `plays/` | All 600 conversations, every message and every tool call |
-| `src/app.mjs`, `src/art.mjs`, `src/style.css` | The page |
+| `plays/` | All 600 conversations: every customer line, tool call and answer, with fingerprints |
+| `src/conversation.mjs` | Turns a log into what the page tells, refused attempts included |
+| `src/app.mjs`, `src/art.mjs`, `src/style.css` | The page, without a framework |
 
-The tests play every recorded tool call again on the till and compare each answer and the end state. They also count every number in the page's texts again.
+No model judges another one. The till is a small program that always answers the same way, so the tests can play every recorded tool call again and compare each answer and the end state. They also fail when a rule, a customer or a recording changes on its own, and they count every number in the page's texts again.
 
 ## Run it yourself
 
