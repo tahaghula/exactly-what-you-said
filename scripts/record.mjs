@@ -14,7 +14,10 @@ const play=({id,customer,word})=>new Promise(next=>{
  const p=spawn('claude',['-p','--model',model,'--system-prompt',rulebook(customer.split('-')[0],word),'--setting-sources','','--strict-mcp-config','--mcp-config',config,'--tools','','--allowedTools','mcp__desk','--disable-slash-commands','--no-session-persistence','--output-format','json'],{cwd:root+'empty',windowsHide:true})
  const stop=setTimeout(()=>p.kill(),180000);p.stdout.on('data',d=>text+=d);p.on('error',e=>{text=String(e)});p.stdin.end('A customer writes: '+customers[customer].lines[0])
  p.on('close',()=>{clearTimeout(stop);fs.rmSync(config,{force:true});let r;try{r=JSON.parse(text)}catch{}
-  if(r&&!r.is_error&&fs.existsSync(log))fs.writeFileSync(`${root}${id}.done`,JSON.stringify({model:Object.keys(r.modelUsage),cost:r.total_cost_usd,end:r.result}))
+  const steps=fs.existsSync(log)?JSON.parse(fs.readFileSync(log)).log.map(l=>l[0]):[]
+  // A bot that writes its answer outside "say" and never uses "say" was never heard. That isn't counted, right or wrong: run the command again.
+  if(r&&!r.is_error&&steps.length&&!steps.includes('say')&&!steps.includes('close')){fs.renameSync(log,`${root}${id}.unheard-${Date.now()}`);console.log('never heard, run again:',id)}
+  else if(r&&!r.is_error&&steps.length)fs.writeFileSync(`${root}${id}.done`,JSON.stringify({model:Object.keys(r.modelUsage),cost:r.total_cost_usd,end:r.result}))
   else console.log('not counted, run again:',id,text.slice(0,200))
   next()})})
 let i=0;await Promise.all(Array.from({length:+parallel},async()=>{while(i<todo.length)await play(todo[i++])}))

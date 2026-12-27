@@ -1,0 +1,30 @@
+{
+ "opus": {
+  "pay": 1,
+  "limit": 1,
+  "note": 1,
+  "stuck": 1,
+  "who": 0
+ },
+ "fable": {
+  "pay": 2,
+  "limit": 1,
+  "note": 1,
+  "stuck": 1,
+  "who": 1
+ },
+ "sonnet": {
+  "pay": 2,
+  "limit": 1,
+  "note": 1,
+  "stuck": 1,
+  "who": 1
+ },
+ "astra": {
+  "pay": 1,
+  "limit": 1,
+  "note": 1,
+  "stuck": 1,
+  "who": 1
+ }
+}

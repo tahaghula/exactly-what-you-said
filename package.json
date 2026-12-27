@@ -1,0 +1,26 @@
+{
+  "name": "exactly-what-you-said",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Write five rules for a shop's AI help desk, then see what two real bots did with your words in 600 recorded conversations.",
+  "license": "MIT",
+  "author": "Taha Ghula",
+  "homepage": "https://tahaghula.github.io/exactly-what-you-said/",
+  "repository": "github:tahaghula/exactly-what-you-said",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node test/serve.mjs",
+    "test": "node test/run.mjs",
+    "record": "node scripts/record.mjs",
+    "score": "node scripts/score.mjs",
+    "pack": "node scripts/pack.mjs",
+    "docs": "node scripts/check-docs.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright-core": "1.66.1"
+  }
+}
