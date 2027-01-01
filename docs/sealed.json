@@ -1,9 +1,9 @@
 {
- "README.md": "be67469b63e4ce353acfce1578062c774df9641d786ffd41830bc77fab7a94b9",
- "CONTRIBUTING.md": "5645c85b121266b4e5779a99b52165cf078e380aefd47165a1309cc7ad6f8585",
- "index.html": "05b90faea2186c52c5369f2017d18a89b286496f6f337f8b0a3acbe9665bc283",
- "docs/how-it-was-measured.md": "f7d7af2eecff2feb39b77ccc1429bc4462dd63ce71adb385c423163d652a7cec",
+ "README.md": "6db44732c7467085569835a44fc9ed8ff56bf77a546a0c1c80e3e8dbc8f5e8b5",
+ "CONTRIBUTING.md": "c0953c32271d0ecfff72ee1c497c4005d4d222f4fba3f7d40a43d5ddaed277f5",
+ "index.html": "6aa016bb3fd0154604e9cc188b679765b2e1ee28a4cdbcb11af5bbc686291a77",
+ "docs/how-it-was-measured.md": "476bacf169354b78c5f50c8f9e89118da8a019195a5ff820eb7abbade4d5eccb",
  "docs/first-rounds.json": "89590b8d27c3a0cd9e1007f917244e17191ab7f268226c2ca813beca6695eaee",
  "docs/guesses.json": "1774474173d1fcc87a5caefe58a5d06b2b001983c90aaec7f670d191fdb93843",
- "src/story.mjs": "a8dc53bf1790e2449321e2b14fbb83a460ff81a578feabe493bde97685ccdd0c"
+ "src/story.mjs": "dbf52735782f9a7a2d4ba0328313a1c1ad5ddd222ea9e92544294bcbba244fca"
 }

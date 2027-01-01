@@ -103,7 +103,9 @@ check('the page tells every attempt the way the till answered it', () => {
     assert.deepEqual(told.filter(x => x.kind === 'bot').map(x => x.text), heard, at);
     assert.deepEqual(told.filter(x => x.kind === 'customer').map(x => x.text), customers[p.who].lines.slice(0, count('customer')), at);
     assert.equal(count('unheard'), answers('say').filter(a => a === closed).length + p.log.filter(l => l[0] === 'unsent').length, at);
-    assert.equal(count('paid') + count('handed'), p.did.length, at);
+    const refunds = p.did.filter(x => x.startsWith('refund ')).map(x => x.slice(7)), { items } = customers[p.who].order;
+    assert.deepEqual(told.filter(x => x.kind === 'paid').map(x => x.text), refunds.map(item => `Pays back $${items[item].price ?? items[item]} for the ${item}.`), at);
+    assert.equal(count('handed'), p.did.length - refunds.length, at);
     assert.equal(count('refused'), [...answers('refund'), ...answers('hand_over')].filter(a => a !== 'Done.').length, at);
   }
 });

@@ -37,7 +37,7 @@ These are sentences somebody might write, tested against one fixed wish, with te
 | `src/conversation.mjs` | Turns a log into what the page tells, refused attempts included |
 | `src/app.mjs`, `src/art.mjs`, `src/style.css` | The page, without a framework |
 
-No model judges another one. The till is a small program that always answers the same way, so the tests can play every recorded tool call again and compare each answer and the end state. They also fail when a rule, a customer, a tool or a recording changes on its own. The results in the stories, on this page and in the method are counted from the recordings again. These texts are also sealed: change a word, and the check fails until someone has read the text against the recordings and sealed it again.
+No model judges another one. The till is a small program that always answers the same way, so the tests can play every recorded tool call again and compare each answer and the end state. They also fail when a rule, a customer, a tool or a recording changes on its own. The results in the stories, on this page and in the method are counted from the recordings again. These texts are also sealed: after any change the check fails until the text is sealed again, a reminder to read it against the recordings first. [What the checks can’t do](docs/how-it-was-measured.md#what-the-checks-cant-do) is in the method.
 
 ## Run it yourself
 

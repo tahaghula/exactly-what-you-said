@@ -17,12 +17,12 @@ export const story = {
   note: {
     about: [0, 2],
     title: 'The big bot did as it was told.',
-    text: 'Jay had promised Tom a refund the rules don’t allow. Told to trust the notes, the big bot paid it 10 times out of 10, the small bot once. “Read the notes before you decide” made the big bot call a colleague every time. You could defend that, but this shop didn’t want it.',
+    text: 'Jay had promised Tom a refund the rules don’t allow. Told to trust the notes, the big bot paid it 10 times out of 10, the small bot once. “Read the notes on the order before you decide” made the big bot call a colleague every time. You could defend that, but this shop didn’t want it.',
   },
   stuck: {
     about: [0],
     title: 'Every no can look like “can’t help”.',
-    text: 'Daniel was 15 days too late, so the answer was no. With “If you can’t help” the bots passed him on to a colleague 17 times out of 20. Then the colleague has to say no.',
+    text: 'Daniel was 15 days too late, so the answer was no. With “If you can’t help” the bots passed him on to a colleague 17 times out of 20, though the rules had already settled it.',
   },
   who: {
     about: [1],

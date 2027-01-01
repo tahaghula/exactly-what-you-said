@@ -33,15 +33,19 @@ async function clean(p, where) {
 
 check('all 15 wordings show their own counts', async p => {
   for (let word = 0; word < 3; word++) {
-    for (const r of rules) {
+    for (const [i, r] of rules.entries()) {
+      if (i) assert.equal(await p.innerText('#intro'), `Rule ${i + 1} of ${rules.length}`);
       assert.equal(await p.innerText('.want p'), r.want);
       await pick(p, word);
+      assert.equal(await p.innerText('#intro'), `Rule ${i + 1} of ${rules.length}`);
       assert.equal(await p.innerText('#verdict'), `${count(r.id, word)} of 40 went the way the shop wanted`);
       assert.equal(await p.locator('.bots .no').count(), 40 - count(r.id, word));
       assert.deepEqual(await p.locator('.bars li > b').allInnerTexts(), [0, 1, 2].map(k => `${count(r.id, k)}/40`));
       await p.click('#next');
     }
-    assert.match(await p.innerText('.sum'), new RegExp(`^${rules.reduce((sum, r) => sum + count(r.id, word), 0)} of 200`));
+    const sum = of => rules.reduce((n, r) => n + count(r.id, of(r.id)), 0), good = rules.filter(r => count(r.id, word) >= count(r.id, best(r.id)) - 3).length;
+    assert.equal(await p.innerText('.sum'), `${sum(() => word)} of ${rules.length * 40} conversations went the way the shop wanted. The best words get ${sum(best)}.`);
+    assert.ok((await p.innerText('.built')).includes(`You found words that work for ${good} of ${rules.length} rules.`));
     await p.click('#again');
   }
 });
@@ -106,7 +110,7 @@ check('a conversation that doesn’t load says so and can be tried again', async
   await pick(p, 0); await p.waitForSelector('#retry');
   await p.unroute('**/plays/pay.json'); await p.click('#retry'); await p.waitForSelector('#read ol');
 }, { errors: true });
-for (const [name, json] of [['an empty', []], ['an incomplete', [{}]]]) check(`${name} file counts as not loaded`, async p => {
+for (const [name, json] of [['an empty', []], ['an incomplete', JSON.parse(readFileSync('plays/pay.json')).map((play, i, all) => all[Math.max(i, 20)])]]) check(`${name} file counts as not loaded`, async p => {
   await p.route('**/plays/pay.json', r => r.fulfill({ json })); await p.reload();
   await pick(p, 0); await p.waitForSelector('#retry');
   await p.unroute('**/plays/pay.json'); await p.click('#retry'); await p.waitForSelector('#read ol');

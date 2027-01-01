@@ -13,7 +13,7 @@ const problems = [];
 const pages = [...readdirSync('.'), ...readdirSync('docs').map(f => 'docs/' + f)].filter(f => f.endsWith('.md'));
 for (const page of pages)
   for (const [, link] of read(page).matchAll(/\]\((?!https?:|#)([^)\s]+)\)/g))
-    if (!existsSync(join(dirname(page), link))) problems.push(`${page}: no such file: ${link}`);
+    if (!existsSync(join(dirname(page), link.split('#')[0]))) problems.push(`${page}: no such file: ${link}`);
 
 // ---- Every number on the two pages with results, line by line, written ones too. Results are counted, the rest is how it was set up.
 const plays = Object.fromEntries(rules.map(r => [r.id, JSON.parse(read(`plays/${r.id}.json`))]));
@@ -23,6 +23,7 @@ const of = (rule, word, customer, test) => plays[rule].filter(p => p.word === wo
 const scores = rules.map(r => results[r.id].map(word => word.flat().join('').split('1').length - 1));
 const gaps = scores.map(x => Math.max(...x) - Math.min(...x));
 const badPromise = bot => of('note', 0, 2, p => p.bot === bot && p.did.includes('refund rug'));
+for (const [round, scores] of Object.entries(rounds)) if (round !== 'what' && !Object.values(scores).every(x => x.length === 3 && x.every(digits => /^[01]{12}$/.test(digits)))) problems.push(`docs/first-rounds.json: ${round} needs 12 digits, 0 or 1, for each of three wordings`);
 const tried = round => Object.values(rounds[round]).flat().join('').length;
 
 // Every first attempt: the one left out, where there is one, instead of the one counted.
@@ -48,7 +49,7 @@ const expected = {
     [22],
   ],
   'docs/how-it-was-measured.md': [
-    [27, 2026, 5.5, 5, 5, 5.6, 5, 6, 20, 2],
+    [27, 2026, 5.5, 5, 5, 5.6, 5, 6, 2, 2],
     [3, rules.length, 4, rules.length],
     [rules.length],
     [5],
@@ -56,7 +57,8 @@ const expected = {
     [rules.length, 3, 2, 2, 10, all.length],
     [10, 3, Math.min(...gaps), Math.max(...gaps), 40],
     [unheard.length, unheard.filter(p => p.ok).length, unheard.length, ok, all.length, firstRight, all.length, triedAgain + 1],
-    [4, 5.6, 5.2, 5.6, 6.3, 3, 1],
+    [all.length],
+    [4, 3, 1, 6.3],
     [tried('first round'), tried('the four again'), 4, 4, ...rounds['first round'].photo.map(digits => digits.split('1').length - 1), rounds['first round'].photo[0].length, tried('notes, tried alone')],
     [all.length],
   ],

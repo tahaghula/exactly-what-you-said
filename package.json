@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Write five rules for a shop's AI help desk, then see what two real bots did with your words in 600 recorded conversations.",
+  "description": "Write five rules for a shop's AI help desk, then see what two real bots did with those words in recorded conversations.",
   "license": "MIT",
   "author": "Taha Ghula",
   "homepage": "https://tahaghula.github.io/exactly-what-you-said/",

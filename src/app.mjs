@@ -24,8 +24,7 @@ const shares = () => picks.map((word, i) => score(rules[i].id, word) / 40);
 const files = {};
 function recordings(rule) {
   files[rule] ??= fetch(`plays/${rule}.json`)
-    .then(r => (r.ok ? r.json() : Promise.reject(Error(r.status))))
-    .then(plays => (plays.length === Object.values(results[rule]).flat(2).join('').length ? plays : Promise.reject(Error('incomplete'))));
+    .then(r => (r.ok ? r.json() : Promise.reject(Error(r.status))));
   files[rule].catch(() => delete files[rule]);
   return files[rule];
 }
@@ -134,18 +133,19 @@ async function read(rule, word, value) {
   const [customer, b, n] = value.split('.').map(Number);
   // Another robot was pressed or the page moved on while the file was loading: that answer comes too late.
   const late = () => !box.isConnected || $('[name="play"]:checked')?.value !== value;
-  let plays;
+  let play;
   try {
-    plays = await recordings(rule);
+    play = (await recordings(rule)).find(x => x.word === word && x.customer === customer && x.bot === b && x.n === n);
+    if (!play) throw Error('not in the file');
   } catch {
     if (late()) return;
+    delete files[rule];
     live.innerHTML = '<p>The conversation didn’t load.</p>';
     log.innerHTML = '<button class="link" id="retry">Try again</button>';
     $('#retry').onclick = () => read(rule, word, value);
     return;
   }
   if (late()) return;
-  const play = plays.find(x => x.word === word && x.customer === customer && x.bot === b && x.n === n);
   const who = customers[`${rule}-${customer}`];
   live.innerHTML = `<h3>${bots[b]} and ${who.name}, conversation ${n}, word for word</h3>
     <p class="${play.ok ? '' : 'wrong'}"><b>${play.ok ? 'What the shop wanted' : 'Not what the shop wanted'}:</b> ${escape(outcome(play.did))}.</p>`;

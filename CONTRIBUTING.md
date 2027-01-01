@@ -7,7 +7,7 @@ The most useful thing is a conversation in `plays/` that was counted wrong, or a
 ```
 npm ci --ignore-scripts
 npm test        # the till, every recorded conversation, and the page in Chrome
-npm run docs    # links and scores on the pages match the recordings, and no text changed unread
+npm run docs    # links and scores on the pages match the recordings, and no sealed text has changed
 ```
 
 - Set `CHROME_PATH` if Chrome isn't found.
@@ -26,4 +26,4 @@ npm run score -- runs/mine
 npm run pack -- runs/mine                   # writes plays/ and src/results.mjs
 ```
 
-A stopped run goes on where it was. If one says “never heard, run again”, give the same command once more. Changed words need a new folder and a new recording. The recorder, the packer and the tests refuse a mix. Then write new texts in `src/story.mjs`: the tests list every number they expect there.
+A stopped run goes on where it was. If one says “never heard, run again”, give the same command once more. Changed words need a new folder and a new recording. The recorder, the packer and the tests refuse recordings made with other rules, customers or tools. Then write new texts in `src/story.mjs`: the tests list the numbers they expect there.
