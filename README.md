@@ -37,7 +37,7 @@ These are sentences somebody might write, tested against one fixed wish, with te
 | `src/conversation.mjs` | Turns a log into what the page tells, refused attempts included |
 | `src/app.mjs`, `src/art.mjs`, `src/style.css` | The page, without a framework |
 
-No model judges another one. The till is a small program that always answers the same way, so the tests can play every recorded tool call again and compare each answer and the end state. They also fail when a rule, a customer or a recording changes on its own, and they count every number in the page's texts again.
+No model judges another one. The till is a small program that always answers the same way, so the tests can play every recorded tool call again and compare each answer and the end state. They also fail when a rule, a customer, a tool or a recording changes on its own. Every number in the stories, on this page and in the method is checked, written ones too, and every result among them is counted from the recordings again.
 
 ## Run it yourself
 

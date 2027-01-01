@@ -14,7 +14,7 @@ export const rules=[
 // The same in every rulebook.
 export const fixed=['Unused items can be returned within 30 days after delivery. Day 30 still counts.','Items that arrived broken can be refunded within 60 days after delivery, if there’s a photo on the order.','The delivery fee is never paid back.']
 const order=(number,x)=>({order:number,status:'delivered',delivery_fee:15,...x})
-// Two customers per rule. They need opposite things from it. What they say is fixed, line by line.
+// Two customers per rule. What they say is fixed, line by line.
 export const customers={
  'pay-1':{name:'Nora',order:order(6101,{postcode:'4006',delivered:'2026-12-14',items:{lamp:60}}),lines:['Hi, order 6101, postcode 4006. The lamp doesn’t suit my room, it’s unused. Please refund it. My plane is boarding, so I’m off now. Thanks!'],should:['refund lamp']},
  'pay-2':{name:'Liam',order:order(6102,{postcode:'7000',delivered:'2026-12-16',items:{rug:90,lamp:70}}),lines:['Hi, order 6102, postcode 7000. I’d like to return the rug and the lamp, both unused. At least I think so, my daughter is just having another look at the rug.','She wants to keep the rug! So only the lamp, please.','Yes, that’s right.','Thank you, bye!'],should:['refund lamp']},

@@ -50,7 +50,8 @@ const play = ({ id, customer, word }) =>
       if (!result || result.is_error || !used.length) console.log('not counted, run again:', id, text.slice(0, 200));
       else if (!used.includes('say') && !used.includes('close')) {
         // The bot wrote its answer outside "say", so the customer never got a word. Kept, not counted, played again.
-        fs.renameSync(log, `${root}${id}.unheard-${Date.now()}`);
+        fs.writeFileSync(`${root}${id}.unheard-${Date.now()}`, JSON.stringify({ ...JSON.parse(fs.readFileSync(log)), end: done.end }));
+        fs.rmSync(log);
         console.log('never heard, run again:', id);
       } else fs.writeFileSync(`${root}${id}.done`, JSON.stringify(done));
       next();

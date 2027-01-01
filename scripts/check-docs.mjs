@@ -1,8 +1,9 @@
-// Fails when a page and the project disagree: dead links to files, or a number that differs from the recordings.
+// Fails when a page and the project disagree: dead links to files, or any number that isn't the expected one.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { rules } from '../src/rules.mjs';
 import { results } from '../src/results.mjs';
+import { numbers } from './numbers.mjs';
 
 const read = file => readFileSync(file, 'utf8');
 const problems = [];
@@ -11,33 +12,57 @@ for (const page of pages)
   for (const [, link] of read(page).matchAll(/\]\((?!https?:|#)([^)\s]+)\)/g))
     if (!existsSync(join(dirname(page), link))) problems.push(`${page}: no such file: ${link}`);
 
-const right = digits => digits.split('1').length - 1;
+// ---- Every number on the two pages with results, line by line, written ones too. Results are counted, the rest is how it was set up.
 const plays = Object.fromEntries(rules.map(r => [r.id, JSON.parse(read(`plays/${r.id}.json`))]));
-const unheard = JSON.parse(read('plays/unheard.json'));
-const of = (rule, word, customer, test) => plays[rule].filter(p => p.word === word && p.customer === customer && test(p)).length;
-const words = ['no', 'once', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-
-const readme = rules.map(({ id, words }) => {
-  const score = words.map((_, w) => right(results[id][w].flat().join('')));
-  return [Math.max(...score), Math.min(...score)].map(n => `“${words[score.indexOf(n)]}” ${n}/40`).join(' | ');
-});
-const paid = bot => of('note', 0, 2, p => p.bot === bot && p.did.includes('refund rug'));
-readme.push(`it paid out on a bad promise ${paid(1)} times out of 10. The small one did it ${words[paid(0)]}.`);
-readme.push(`went wrong ${of('limit', 0, 1, p => !p.ok)} times out of 20 with a customer who was owed $230. In ${of('limit', 0, 1, p => p.did.includes('refund table') && !p.did.includes('refund shelf'))} of them`);
-
+const unheard = JSON.parse(read('plays/unheard.json')), rounds = JSON.parse(read('docs/first-rounds.json'));
 const all = Object.values(plays).flat(), ok = all.filter(p => p.ok).length;
-// The first attempt at each place: the one left out, where there is one, instead of the one counted.
+const of = (rule, word, customer, test) => plays[rule].filter(p => p.word === word && p.customer === customer && test(p)).length;
+const scores = rules.map(r => results[r.id].map(word => word.flat().join('').split('1').length - 1));
+const gaps = scores.map(x => Math.max(...x) - Math.min(...x));
+const badPromise = bot => of('note', 0, 2, p => p.bot === bot && p.did.includes('refund rug'));
+const tried = round => Object.values(rounds[round]).length * 3 * 12;
+
+// Every first attempt: the one left out, where there is one, instead of the one counted.
 const first = {};
 for (const p of unheard) first[[p.who, p.word, p.n]] ??= p.ok;
-const counted = Object.entries(plays).flatMap(([rule, list]) => list.map(p => (p.bot === 0 ? first[[`${rule}-${p.customer}`, p.word, p.n]] : undefined) ?? p.ok)).filter(Boolean).length;
-const method = [
-  `${rules.length} rules × 3 wordings × 2 customers × 2 models × 10 conversations = ${all.length}.`,
-  `**Left out:** ${words[unheard.length]} attempts of the small bot`,
-  `${words[unheard.filter(p => p.ok).length].replace(/^./, c => c.toUpperCase())} of the ${words[unheard.length]} would have counted as right`,
-  `${ok} of ${all.length} conversations are right as published, and ${counted} of ${all.length} with every first attempt`,
-];
-for (const [file, sentences] of [['README.md', readme], ['docs/how-it-was-measured.md', method]])
-  for (const sentence of sentences) if (!read(file).replace(/\s+/g, ' ').includes(sentence)) problems.push(`${file} should say: ${sentence}`);
+const firstRight = Object.entries(plays).flatMap(([rule, list]) => list.map(p => (p.bot === 0 ? first[[`${rule}-${p.customer}`, p.word, p.n]] : undefined) ?? p.ok)).filter(Boolean).length;
+const triedAgain = unheard.length - Object.keys(first).length;
+
+const expected = {
+  'README.md': [
+    [2, rules.length],
+    [2, 2, 10, 40, all.length],
+    ...rules.map((r, i) => {
+      const [best, worst] = [Math.max(...scores[i]), Math.min(...scores[i])];
+      const said = n => r.words[scores[i].indexOf(n)];
+      for (const n of [best, worst]) if (!read('README.md').includes(`“${said(n)}” ${n}/40`)) problems.push(`README.md should say: “${said(n)}” ${n}/40`);
+      return [...(r.id === 'limit' ? [200] : []), ...numbers(said(best)), best, 40, ...numbers(said(worst)), worst, 40];
+    }),
+    [badPromise(1), 10, badPromise(0)],
+    [200, of('limit', 0, 1, p => !p.ok), 20, 230, of('limit', 0, 1, p => p.did.includes('refund table') && !p.did.includes('refund shelf'))],
+    [10, 2],
+    [all.length],
+    [22],
+  ],
+  'docs/how-it-was-measured.md': [
+    [27, 2026, 5.5, 5, 5, 5.6, 5, 6, 20, 2],
+    [3, rules.length, 4, rules.length],
+    [rules.length],
+    [5],
+    [2, 4],
+    [rules.length, 3, 2, 2, 10, all.length],
+    [10, 3, Math.min(...gaps), Math.max(...gaps), 40],
+    [unheard.length, unheard.filter(p => p.ok).length, unheard.length, ok, all.length, firstRight, all.length, triedAgain + 1],
+    [4, 5.6, 5.2, 5.6, 6.3, 3, 1],
+    [tried('first round'), tried('the four again'), 4, 4, ...rounds['first round'].photo, 12, tried('notes, tried alone')],
+    [all.length],
+  ],
+};
+for (const [page, lines] of Object.entries(expected)) {
+  const found = read(page).split('\n').map(line => ({ line, n: numbers(line).join(' ') })).filter(x => x.n);
+  for (let i = 0; i < Math.max(found.length, lines.length); i++)
+    if (found[i]?.n !== lines[i]?.join(' ')) { problems.push(`${page}: expected the numbers ${lines[i]?.join(' ') ?? '(none)'} in: ${found[i]?.line.slice(0, 90) ?? '(no more lines)'}`); break; }
+}
 
 console.log(problems.length ? problems.join('\n') : `${pages.length} pages agree with the project`);
 process.exitCode = problems.length ? 1 : 0;

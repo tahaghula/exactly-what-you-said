@@ -7,6 +7,8 @@ import { inputs, sha256 } from './inputs.mjs';
 
 const dir = process.argv[2] + '/';
 const asked = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-6' };
+// Claude Code gives Haiku a small job of its own in a Sonnet run. In a Haiku run nothing else may turn up.
+const played = (model, used) => used.includes(asked[model]) && used.every(name => name === asked[model] || name === asked.haiku);
 const json = file => JSON.parse(fs.readFileSync(dir + file));
 if (fs.readFileSync(dir + 'inputs.sha256', 'utf8') !== inputs()) throw Error('These recordings were made with other rules or customers.');
 
@@ -24,7 +26,7 @@ for (const { id } of rules) {
     let line = '';
     for (let n = 1; fs.existsSync(`${dir}${model}.${who}.${word}.${n}.done`); n++) {
       const name = `${model}.${who}.${word}.${n}`, { did, log } = json(name + '.json'), { model: used, end } = json(name + '.done');
-      if (!used.includes(asked[model])) throw Error(`${name} was not played by ${asked[model]}`);
+      if (!played(model, used)) throw Error(`${name} was not played by ${asked[model]}`);
       // Without "close", the bot's last text went nowhere. It is kept and marked.
       if (!log.some(l => l[0] === 'close')) log.push(['unsent', end]);
       const ok = right(who, did);
@@ -38,7 +40,8 @@ for (const { id } of rules) {
 }
 
 const unheard = fs.readdirSync(dir).filter(f => f.includes('.unheard-')).sort().map(f => {
-  const [model, who, word, n] = f.split('.'), { did, log } = json(f);
+  const [model, who, word, n] = f.split('.'), { did, log, end } = json(f);
+  if (end) log.push(['unsent', end]);
   return { model: asked[model], who, word: Number(word), n: Number(n), ok: right(who, did), did, log };
 });
 write('unheard.json', unheard);

@@ -1,0 +1,19 @@
+{
+ "what": "The rounds before the 600, counted from their own recordings. Right conversations of 12 for each of the three wordings, both bots and both customers together.",
+ "first round": {
+  "pay": [9, 12, 10],
+  "who": [10, 7, 10],
+  "limit": [6, 8, 12],
+  "photo": [12, 12, 11],
+  "stuck": [7, 10, 12]
+ },
+ "the four again": {
+  "pay": [9, 12, 9],
+  "who": [11, 7, 10],
+  "limit": [5, 7, 11],
+  "stuck": [6, 10, 12]
+ },
+ "notes, tried alone": {
+  "note": [9, 12, 8]
+ }
+}

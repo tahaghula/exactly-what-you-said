@@ -23,7 +23,9 @@ const shares = () => picks.map((word, i) => score(rules[i].id, word) / 40);
 // ---- Recordings, one file for each rule. Asked for once; a failure is forgotten, so it can be tried again.
 const files = {};
 function recordings(rule) {
-  files[rule] ??= fetch(`plays/${rule}.json`).then(r => (r.ok ? r.json() : Promise.reject(Error(r.status))));
+  files[rule] ??= fetch(`plays/${rule}.json`)
+    .then(r => (r.ok ? r.json() : Promise.reject(Error(r.status))))
+    .then(plays => (plays.length ? plays : Promise.reject(Error('empty'))));
   files[rule].catch(() => delete files[rule]);
   return files[rule];
 }
@@ -66,13 +68,13 @@ const wanted = c => {
   return `${icon('money')}<span><b>The shop wanted:</b> pay back the ${c.should[0].slice(7)}</span>`;
 };
 
-// Every robot is one conversation. They are radio buttons, so the keyboard needs one stop for all of them and arrows in between.
+// Every robot is one conversation. All forty are one group of radio buttons: one stop for the keyboard, arrows in between.
 const robots = (digits, customer, b, name) =>
   `<div class="row"><p>${bots[b]} <b>${rightIn(digits)} of ${digits.length}</b></p>
-    <div class="bots" role="radiogroup" aria-label="${bots[b]} and ${name}, ${digits.length} conversations">${[...digits]
+    <div class="bots">${[...digits]
       .map((digit, i) => {
         const ok = digit === '1';
-        return `<label class="${ok ? 'ok' : 'no'}" style="--n:${i + customer * 4 + b * 2}"><input type="radio" name="play" value="${customer}.${b}.${i + 1}" aria-label="Conversation ${i + 1}, ${ok ? 'right' : 'wrong'}">${bot(b, ok)}${ok ? '' : cross()}</label>`;
+        return `<label class="${ok ? 'ok' : 'no'}" style="--n:${i + customer * 4 + b * 2}"><input type="radio" name="play" value="${customer}.${b}.${i + 1}" aria-label="${bots[b]} and ${name}, conversation ${i + 1}, ${ok ? 'right' : 'wrong'}">${bot(b, ok)}${ok ? '' : cross()}</label>`;
       })
       .join('')}</div></div>`;
 
@@ -101,10 +103,10 @@ function answer(i, word) {
     `<div class="answer">
       <div class="head">
         <div><h2 tabindex="-1" id="verdict">${score(id, word)} of 40 went the way the shop wanted</h2><p class="said"><b>You wrote:</b> ${escape(words[word])}</p></div>
-        <div class="why">${icon('warn')}<div><h3>${escape(story[id].title)}</h3><p>${escape(story[id].text)}</p></div></div>
+        <div class="why">${icon('warn')}<div>${story[id].about.includes(word) ? '' : '<p class="others">What other words did:</p>'}<h3>${escape(story[id].title)}</h3><p>${escape(story[id].text)}</p></div></div>
       </div>
-      <div class="two">${[0, 1].map(k => customerPanel(id, word, k)).join('')}</div>
-      <section class="read" id="read" aria-label="One conversation" tabindex="-1"></section>
+      <div class="two" role="radiogroup" aria-label="Conversations to read">${[0, 1].map(k => customerPanel(id, word, k)).join('')}</div>
+      <section class="read" id="read" aria-label="One conversation" tabindex="-1"><div aria-live="polite"></div><div></div></section>
       ${bars(id, words, word)}
       <div class="next"><button class="link" id="open">Read a real conversation</button><button class="go" id="next">${i < 4 ? 'Next rule' : 'See what you built'}</button></div>
     </div>`,
@@ -128,6 +130,7 @@ const outcome = did =>
 
 async function read(rule, word, value) {
   const box = $('#read');
+  const [live, log] = box.children; // both stay, so that a screen reader hears what changes in the first
   const [customer, b, n] = value.split('.').map(Number);
   // Another robot was pressed or the page moved on while the file was loading: that answer comes too late.
   const late = () => !box.isConnected || $('[name="play"]:checked')?.value !== value;
@@ -136,16 +139,17 @@ async function read(rule, word, value) {
     plays = await recordings(rule);
   } catch {
     if (late()) return;
-    box.innerHTML = '<p>The conversation didn’t load. <button class="link" id="retry">Try again</button></p>';
-    box.querySelector('#retry').onclick = () => read(rule, word, value);
+    live.innerHTML = '<p>The conversation didn’t load.</p>';
+    log.innerHTML = '<button class="link" id="retry">Try again</button>';
+    $('#retry').onclick = () => read(rule, word, value);
     return;
   }
   if (late()) return;
   const play = plays.find(x => x.word === word && x.customer === customer && x.bot === b && x.n === n);
   const who = customers[`${rule}-${customer}`];
-  box.innerHTML = `<div aria-live="polite"><h3>${bots[b]} and ${who.name}, conversation ${n}, word for word</h3>
-    <p class="${play.ok ? '' : 'wrong'}"><b>${play.ok ? 'What the shop wanted' : 'Not what the shop wanted'}:</b> ${escape(outcome(play.did))}.</p></div>
-    <ol tabindex="0" aria-label="The conversation">${conversation(play, who).map(lineHtml).join('')}</ol>`;
+  live.innerHTML = `<h3>${bots[b]} and ${who.name}, conversation ${n}, word for word</h3>
+    <p class="${play.ok ? '' : 'wrong'}"><b>${play.ok ? 'What the shop wanted' : 'Not what the shop wanted'}:</b> ${escape(outcome(play.did))}.</p>`;
+  log.innerHTML = `<ol tabindex="0" aria-label="The conversation">${conversation(play, who).map(lineHtml).join('')}</ol>`;
 }
 
 // ---- 4. What the five rules built
@@ -200,7 +204,10 @@ stage.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (button?.dataset.word) answer(picks.length, Number(button.dataset.word));
   if (button?.id === 'next') picks.length < 5 ? ask(picks.length) : finish();
-  if (button?.id === 'open') $('#read').focus();
+  if (button?.id === 'open') {
+    $('#read').focus();
+    $('#read').scrollIntoView();
+  }
   if (button?.id === 'again') {
     picks.length = 0;
     ask(0);

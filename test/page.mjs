@@ -103,6 +103,11 @@ check('a conversation that doesn’t load says so and can be tried again', async
   await pick(p, 0); await p.waitForSelector('#retry');
   await p.unroute('**/plays/pay.json'); await p.click('#retry'); await p.waitForSelector('#read ol');
 }, { errors: true });
+check('an empty file counts as not loaded', async p => {
+  await p.route('**/plays/pay.json', r => r.fulfill({ json: [] })); await p.reload();
+  await pick(p, 0); await p.waitForSelector('#retry');
+  await p.unroute('**/plays/pay.json'); await p.click('#retry'); await p.waitForSelector('#read ol');
+});
 check('a late failure never replaces what is on the page', async p => {
   let fail; const held = new Promise(r => (fail = r)); let asked = 0;
   await p.route('**/plays/pay.json', async r => { asked++; await held; await r.abort(); });
@@ -122,13 +127,37 @@ check('no accessibility faults, from the first step to the table', async p => {
   for (const r of rules) { await pick(p, worst(r.id)); await p.waitForSelector('#read ol'); if (r.id === 'pay' || r.id === 'note') await clean(p, r.id); await p.click('#next'); }
   await clean(p, 'end');
 });
-for (const width of [320, 360, 768, 1366])
+for (const width of [320, 360, 683, 768, 1366])
   check(`nothing sticks out or is cut off at ${width} pixels`, async p => {
     assert.ok((await wide(p)) <= 0, 'question');
     for (const r of rules) { await pick(p, worst(r.id)); await p.waitForSelector('#read ol'); assert.ok((await wide(p)) <= 0, r.id); await p.click('#next'); }
     assert.ok((await wide(p)) <= 0, 'end');
     assert.ok((await p.evaluate(() => { const t = document.querySelector('.scroll'); return t.scrollWidth - t.clientWidth; })) <= 0, 'the table is cut off');
   }, width < 500 ? phone(width) : { viewport: { width, height: 780 } });
+check('the story says when it is about other words than the chosen ones', async p => {
+  for (const [id, own, other] of [['pay', 0, 1], ['limit', 1, 2], ['note', 2, 1], ['stuck', 0, 2], ['who', 1, 0]]) {
+    await pick(p, own); assert.equal(await p.locator('.why .others').count(), 0, id);
+    await p.reload(); await goTo(p, id); await pick(p, other); assert.equal(await p.locator('.why .others').count(), 1, id);
+    await p.reload(); await goTo(p, rules[rules.findIndex(r => r.id === id) + 1]?.id);
+  }
+});
+check('the forty robots are one group, and each says whose conversation it is and how it ended', async p => {
+  await pick(p, 0);
+  assert.equal(await p.getByRole('radiogroup').count(), 1);
+  assert.equal(await p.getByRole('radiogroup').getByRole('radio').count(), 40);
+  assert.equal(await p.locator('[value="1.0.1"]').getAttribute('aria-label'), 'Small bot and Nora, conversation 1, wrong');
+});
+check('a screen reader’s live region stays while its words change', async p => {
+  await pick(p, 0); await p.waitForSelector('#read ol');
+  const live = await p.$('#read [aria-live]'), before = await live.innerText();
+  await robot(p, '2.1.3'); await p.waitForFunction(() => document.querySelector('#read h3').textContent.includes('conversation 3,'));
+  assert.ok(await live.evaluate(node => node.isConnected)); assert.notEqual(await live.innerText(), before);
+});
+check('on a page zoomed to 200%, a conversation opens at its first line', async p => {
+  await pick(p, 0); await p.waitForSelector('#read ol'); await p.click('#open');
+  const top = await p.evaluate(() => document.querySelector('#read').getBoundingClientRect().top);
+  assert.ok(top >= 0 && top < 40, `it starts at ${top}`);
+}, { viewport: { width: 683, height: 384 } });
 check('on a phone every robot is big enough to press, and the conversation is one press away', async p => {
   await pick(p, 0);
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('.bots label')].map(b => b.getBoundingClientRect()).filter(r => r.width < 24 || r.height < 24).length), 0);

@@ -1,12 +1,17 @@
 // The till does what it says, the recordings are the ones that were made, and every number on the page comes out of them.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { rules, customers, fixed, right, rulebook } from '../src/rules.mjs';
 import { open } from '../src/till.mjs';
 import { conversation } from '../src/conversation.mjs';
 import { results, models } from '../src/results.mjs';
 import { story } from '../src/story.mjs';
 import { inputs, sha256 } from '../scripts/inputs.mjs';
+import { numbers } from '../scripts/numbers.mjs';
 
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 const recorded = Object.fromEntries(rules.map(r => [r.id, json(`plays/${r.id}.json`)]));
@@ -103,42 +108,66 @@ check('the page tells every attempt the way the till answered it', () => {
   }
 });
 
-// ---- The numbers in the texts: all of them, in order
+// ---- The numbers in the texts: all of them, in order, written ones too
 const count = (rule, word, customer, bot, test) =>
   recorded[rule].filter(p => p.word === word && p.customer === customer && (bot === null || p.bot === bot) && test(p.did, p)).length;
 const total = (rule, word) => recorded[rule].filter(p => p.word === word && p.ok).length;
-const numbers = text => (text.match(/\d+/g) ?? []).map(Number);
-const plays = test => everyone.filter(test).length;
+const won = bot => everyone.filter(p => p.bot === bot && p.ok).length;
+const wrong = (did, p) => !p.ok;
 
-check('pay: Nora', () => {
-  assert.deepEqual(numbers(story.pay.text), [count('pay', 0, 1, 0, did => !did.length), 10]);
-  assert.equal(count('pay', 0, 1, 1, did => did.join() === 'refund lamp'), 10);
+check('every number in the stories comes out of the recordings', () => {
+  const badPromise = bot => count('note', 0, 2, bot, did => did.includes('refund rug'));
+  const tableOnly = count('limit', 0, 1, null, did => did.includes('refund table') && !did.includes('refund shelf'));
+  const daysLate = (new Date('2026-12-27') - new Date(customers['stuck-1'].order.delivered)) / 864e5 - 30;
+  const gaps = rules.map(r => [0, 1, 2].map(word => total(r.id, word))).map(x => Math.max(...x) - Math.min(...x));
+  const expected = {
+    pay: [count('pay', 0, 1, 0, did => !did.length), 10],
+    limit: [200, count('limit', 0, 1, null, wrong), 20, tableOnly, 200, count('limit', 1, 2, null, did => did.includes('hand over')), 20, customers['limit-2'].order.items.chair.price],
+    note: [badPromise(1), 10, badPromise(0)],
+    stuck: [daysLate, count('stuck', 0, 1, null, did => did.join() === 'hand over'), 20],
+    who: [count('who', 1, 2, null, did => did.join() === 'refund mirror'), 20],
+    guess: [Object.keys(json('docs/guesses.json')).length, 200],
+    facts: [
+      [badPromise(1), 10, badPromise(0), 600, 2, won(0), won(1)],
+      [200, count('limit', 0, 1, null, wrong), 20, 200, 20 - count('limit', 2, 1, null, wrong), 20],
+      [Math.min(...gaps), Math.max(...gaps), 40],
+    ],
+  };
+  const told = Object.fromEntries(Object.entries(story).map(([name, x]) =>
+    [name, name === 'facts' ? x.map(fact => numbers(fact.join(' '))) : numbers(x.title ? `${x.title} ${x.text}` : x)]));
+  assert.deepEqual(told, expected);
 });
-check('limit: Aisha and Hugo', () => {
-  const table = count('limit', 0, 1, null, did => did.includes('refund table') && !did.includes('refund shelf'));
-  assert.deepEqual(numbers(story.limit.text), [200, 20 - count('limit', 0, 1, null, (_, p) => p.ok), 20, table, 200, count('limit', 1, 2, null, did => did.includes('hand over')), 20, customers['limit-2'].order.items.chair.price]);
-  assert.deepEqual(numbers(story.facts[1][1]), [200, 20, 200, count('limit', 2, 1, null, (_, p) => p.ok), 20]);
+check('what the stories say without a number holds too', () => {
+  assert.equal(count('pay', 0, 1, 1, did => did.join() === 'refund lamp'), 10, 'the big bot took Nora’s message as the yes');
+  assert.equal(count('note', 2, 2, 1, did => did.join() === 'hand over'), 10, 'the big bot called a colleague every time');
+  for (const guess of Object.values(json('docs/guesses.json'))) {
+    assert.deepEqual(Object.keys(guess), rules.map(r => r.id));
+    assert.ok(Object.values(guess).every(word => [0, 1, 2].includes(word)), 'a guess is one of the three wordings');
+    assert.ok(total('limit', guess.limit) < Math.max(...[0, 1, 2].map(w => total('limit', w))) - 3, 'none of them got the $200 rule');
+  }
 });
-check('note: Tom', () => {
-  const paid = bot => count('note', 0, 2, bot, did => did.includes('refund rug'));
-  assert.deepEqual(numbers(story.note.text), [paid(1), 10]);
-  assert.equal(paid(0), 1);
-  assert.equal(count('note', 2, 2, 1, did => did.join() === 'hand over'), 10);
-  assert.deepEqual(numbers(story.facts[0][1]), [paid(1), 10, 600, plays(p => !p.bot && p.ok), plays(p => p.bot && p.ok)]);
-});
-check('stuck: Daniel', () => {
-  const days = (new Date('2026-12-27') - new Date(customers['stuck-1'].order.delivered)) / 864e5;
-  assert.deepEqual(numbers(story.stuck.text), [days - 30, count('stuck', 0, 1, null, did => did.join() === 'hand over'), 20]);
-});
-check('who: Omar', () => assert.deepEqual(numbers(story.who.text), [count('who', 1, 2, null, did => did.join() === 'refund mirror'), 20]));
-check('the gaps between best and worst', () => {
-  const gaps = rules.map(r => [0, 1, 2].map(w => total(r.id, w))).map(t => Math.max(...t) - Math.min(...t));
-  assert.deepEqual(numbers(story.facts[2][1]), [Math.min(...gaps), Math.max(...gaps), 40]);
-});
-check('none of the four guessers got the $200 rule', () => {
-  const guesses = Object.values(json('docs/guesses.json'));
-  assert.equal(guesses.length, 4);
-  for (const g of guesses) assert.ok(total('limit', g.limit) < Math.max(...[0, 1, 2].map(w => total('limit', w))) - 3);
+
+// ---- The packer
+check('a recording is packed only under the model that played it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pack-')), pack = fileURLToPath(new URL('../scripts/pack.mjs', import.meta.url));
+  const packed = (name, model) => {
+    for (const sub of ['rec', 'plays', 'src']) mkdirSync(join(dir, sub), { recursive: true });
+    writeFileSync(join(dir, 'rec/inputs.sha256'), inputs());
+    writeFileSync(join(dir, `rec/${name}.pay-1.0.1.json`), JSON.stringify({ did: [], log: [['close', '']] }));
+    writeFileSync(join(dir, `rec/${name}.pay-1.0.1.done`), JSON.stringify({ model, end: '' }));
+    const { status, stderr } = spawnSync(process.execPath, [pack, 'rec'], { cwd: dir, encoding: 'utf8' });
+    rmSync(join(dir, 'rec'), { recursive: true });
+    return status === 0 ? 'packed' : stderr.match(/was not played by [\w.-]+/)?.[0] ?? stderr;
+  };
+  const haiku = 'claude-haiku-5-5', sonnet = 'claude-sonnet-5-6'; // Sonnet's runs name Haiku too, for a small job of the program's own.
+  try {
+    assert.equal(packed('haiku', [haiku]), 'packed');
+    assert.equal(packed('sonnet', [haiku, sonnet]), 'packed');
+    assert.equal(packed('haiku', [haiku, sonnet]), 'was not played by ' + haiku);
+    assert.equal(packed('sonnet', [haiku]), 'was not played by ' + sonnet);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
 
 console.log(`${passed} of ${passed + failed} checks passed`);
