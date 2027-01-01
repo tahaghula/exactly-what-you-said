@@ -25,7 +25,7 @@ const files = {};
 function recordings(rule) {
   files[rule] ??= fetch(`plays/${rule}.json`)
     .then(r => (r.ok ? r.json() : Promise.reject(Error(r.status))))
-    .then(plays => (plays.length ? plays : Promise.reject(Error('empty'))));
+    .then(plays => (plays.length === Object.values(results[rule]).flat(2).join('').length ? plays : Promise.reject(Error('incomplete'))));
   files[rule].catch(() => delete files[rule]);
   return files[rule];
 }
@@ -43,7 +43,7 @@ function ask(i, focusOn = '#want') {
   const { id, want, words } = rules[i];
   $('#intro').textContent = i
     ? `Rule ${i + 1} of 5`
-    : 'A shop has an AI help desk. You write its five rules, then see what two real bots did with your words.';
+    : story.intro;
   show(
     `<div class="ask">
       <div class="want">
@@ -190,12 +190,12 @@ function table() {
     const [small, big] = [0, 1].map(b => rightIn(results[r.id][word].map(customer => customer[b]).join('')));
     return `<tr class="${works(r.id, word) ? 'works' : ''}"><td>${escape(r.words[word])}</td><td>${small}/20</td><td>${big}/20</td><td><b>${small + big}/40</b></td></tr>`;
   };
-  all.innerHTML = `<h2 id="all-title" tabindex="-1">All 15 wordings, 600 conversations</h2>
+  all.innerHTML = `<h2 id="all-title" tabindex="-1">All ${rules.length * 3} wordings, ${Object.values(results).flat(3).join('').length} conversations</h2>
     <div class="scroll" tabindex="0" role="region" aria-label="Table: all wordings"><table>
       <thead><tr><th scope="col">What the rulebook said</th>${bots.map((name, b) => `<th scope="col">${name}<small>${escape(models[b])}</small></th>`).join('')}<th scope="col">Total</th></tr></thead>
       ${rules.map(r => `<tbody><tr class="wish"><th scope="rowgroup" colspan="4">${escape(r.want)}</th></tr>${[0, 1, 2].map(word => row(r, word)).join('')}</tbody>`).join('')}
     </table></div>
-    <p class="small">“Works” marks the best words and any within three conversations of them, because a gap that small can be luck.</p>
+    <p class="small">${story.works}</p>
     <div class="facts">${story.facts.map(([title, text]) => `<div><h3>${escape(title)}</h3><p>${escape(text)}</p></div>`).join('')}</div>`;
   all.hidden = false;
 }
@@ -207,6 +207,7 @@ stage.addEventListener('click', event => {
   if (button?.id === 'open') {
     $('#read').focus();
     $('#read').scrollIntoView();
+    $('#read ol')?.scrollTo(0, 0);
   }
   if (button?.id === 'again') {
     picks.length = 0;

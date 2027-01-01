@@ -7,11 +7,12 @@ The most useful thing is a conversation in `plays/` that was counted wrong, or a
 ```
 npm ci --ignore-scripts
 npm test        # the till, every recorded conversation, and the page in Chrome
-npm run docs    # links and scores on the pages match the recordings
+npm run docs    # links and scores on the pages match the recordings, and no text changed unread
 ```
 
 - Set `CHROME_PATH` if Chrome isn't found.
 - After a change of look, run `node scripts/share.mjs`. It redraws the picture for shared links.
+- After changing a text, read it against the recordings, then run `npm run docs -- seal`.
 - For a bug, add a check that fails without the fix.
 
 ## Recording other words

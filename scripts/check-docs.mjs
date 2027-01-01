@@ -1,8 +1,11 @@
-// Fails when a page and the project disagree: dead links to files, or any number that isn't the expected one.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+// Fails when a page and the project disagree: dead links to files, a number that isn't the expected one, or a text that
+// changed since somebody last read it against the recordings. Numbers alone don't show that "none of them" became "one of them".
+// After reading it: npm run docs -- seal
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { rules } from '../src/rules.mjs';
 import { results } from '../src/results.mjs';
+import { sha256 } from './inputs.mjs';
 import { numbers } from './numbers.mjs';
 
 const read = file => readFileSync(file, 'utf8');
@@ -20,7 +23,7 @@ const of = (rule, word, customer, test) => plays[rule].filter(p => p.word === wo
 const scores = rules.map(r => results[r.id].map(word => word.flat().join('').split('1').length - 1));
 const gaps = scores.map(x => Math.max(...x) - Math.min(...x));
 const badPromise = bot => of('note', 0, 2, p => p.bot === bot && p.did.includes('refund rug'));
-const tried = round => Object.values(rounds[round]).length * 3 * 12;
+const tried = round => Object.values(rounds[round]).flat().join('').length;
 
 // Every first attempt: the one left out, where there is one, instead of the one counted.
 const first = {};
@@ -54,7 +57,7 @@ const expected = {
     [10, 3, Math.min(...gaps), Math.max(...gaps), 40],
     [unheard.length, unheard.filter(p => p.ok).length, unheard.length, ok, all.length, firstRight, all.length, triedAgain + 1],
     [4, 5.6, 5.2, 5.6, 6.3, 3, 1],
-    [tried('first round'), tried('the four again'), 4, 4, ...rounds['first round'].photo, 12, tried('notes, tried alone')],
+    [tried('first round'), tried('the four again'), 4, 4, ...rounds['first round'].photo.map(digits => digits.split('1').length - 1), rounds['first round'].photo[0].length, tried('notes, tried alone')],
     [all.length],
   ],
 };
@@ -63,6 +66,13 @@ for (const [page, lines] of Object.entries(expected)) {
   for (let i = 0; i < Math.max(found.length, lines.length); i++)
     if (found[i]?.n !== lines[i]?.join(' ')) { problems.push(`${page}: expected the numbers ${lines[i]?.join(' ') ?? '(none)'} in: ${found[i]?.line.slice(0, 90) ?? '(no more lines)'}`); break; }
 }
+
+const texts = ['README.md', 'CONTRIBUTING.md', 'index.html', 'docs/how-it-was-measured.md', 'docs/first-rounds.json', 'docs/guesses.json', 'src/story.mjs'];
+const seals = Object.fromEntries(texts.map(file => [file, sha256(read(file).replaceAll('\r\n', '\n'))]));
+if (process.argv[2] === 'seal' && !problems.length) writeFileSync('docs/sealed.json', JSON.stringify(seals, null, 1) + '\n');
+const sealed = JSON.parse(read('docs/sealed.json'));
+for (const file of texts) if (sealed[file] !== seals[file]) problems.push(`${file} has changed: read it against the recordings, then npm run docs -- seal`);
+if (!read('index.html').includes(`content="${JSON.parse(read('package.json')).description}"`)) problems.push('package.json describes the project in other words than index.html');
 
 console.log(problems.length ? problems.join('\n') : `${pages.length} pages agree with the project`);
 process.exitCode = problems.length ? 1 : 0;

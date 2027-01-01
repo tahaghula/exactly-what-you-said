@@ -22,12 +22,12 @@ for (let n = 1; n <= +plays; n++)
   for (const customer in customers)
     for (let word = 0; word < 3; word++) {
       const id = `${model}.${customer}.${word}.${n}`;
-      if (customer.startsWith(only) && !fs.existsSync(`${root}${id}.done`)) todo.push({ id, customer, word });
+      if (customer.startsWith(only) && !fs.existsSync(`${root}${id}.json`)) todo.push({ id, customer, word });
     }
 
 const play = ({ id, customer, word }) =>
   new Promise(next => {
-    const log = `${root}${id}.json`, config = `${root}${id}.mcp`;
+    const log = `${root}${id}.log`, config = `${root}${id}.mcp`;
     let text = '';
     fs.writeFileSync(config, JSON.stringify({ mcpServers: { desk: { command: 'node', args: [desk], env: { CUSTOMER: customer, LOG: log } } } }));
     const bot = spawn(
@@ -45,15 +45,16 @@ const play = ({ id, customer, word }) =>
       fs.rmSync(config, { force: true });
       let result;
       try { result = JSON.parse(text); } catch {}
-      const used = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log)).log.map(l => l[0]) : [];
-      const done = { model: Object.keys(result?.modelUsage ?? {}), cost: result?.total_cost_usd, end: result?.result };
+      const { log: said = [], did } = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log)) : {}, used = said.map(l => l[0]);
+      fs.rmSync(log, { force: true });
+      // What was said and which model said it stay in one file, so neither can be taken for another's.
+      const save = name => fs.writeFileSync(`${root}${name}.json`, JSON.stringify({ model: Object.keys(result.modelUsage ?? {}), cost: result.total_cost_usd, end: result.result, did, log: said }));
       if (!result || result.is_error || !used.length) console.log('not counted, run again:', id, text.slice(0, 200));
       else if (!used.includes('say') && !used.includes('close')) {
         // The bot wrote its answer outside "say", so the customer never got a word. Kept, not counted, played again.
-        fs.writeFileSync(`${root}${id}.unheard-${Date.now()}`, JSON.stringify({ ...JSON.parse(fs.readFileSync(log)), end: done.end }));
-        fs.rmSync(log);
+        save(`${id}.unheard-${Date.now()}`);
         console.log('never heard, run again:', id);
-      } else fs.writeFileSync(`${root}${id}.done`, JSON.stringify(done));
+      } else save(id);
       next();
     });
   });

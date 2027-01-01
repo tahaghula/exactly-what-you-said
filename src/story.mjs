@@ -1,6 +1,9 @@
-// What the recordings show, in words. test/recordings.mjs checks every number in here, written ones too.
+// What the recordings show, in words. test/recordings.mjs counts the numbers again. After a change, read the text
+// against the recordings and seal it: npm run docs -- seal
 // `about`: the wordings a story talks about. The page says so when the player chose another one.
 export const story = {
+  intro: 'A shop has an AI help desk. You write its five rules, then see what two real bots did with your words.',
+  works: '“Works” marks the best words and any within three conversations of them, because a gap that small can be luck.',
   pay: {
     about: [0],
     title: 'Nora had already said yes.',

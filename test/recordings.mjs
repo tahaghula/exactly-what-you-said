@@ -121,6 +121,8 @@ check('every number in the stories comes out of the recordings', () => {
   const daysLate = (new Date('2026-12-27') - new Date(customers['stuck-1'].order.delivered)) / 864e5 - 30;
   const gaps = rules.map(r => [0, 1, 2].map(word => total(r.id, word))).map(x => Math.max(...x) - Math.min(...x));
   const expected = {
+    intro: [rules.length, models.length],
+    works: [3],
     pay: [count('pay', 0, 1, 0, did => !did.length), 10],
     limit: [200, count('limit', 0, 1, null, wrong), 20, tableOnly, 200, count('limit', 1, 2, null, did => did.includes('hand over')), 20, customers['limit-2'].order.items.chair.price],
     note: [badPromise(1), 10, badPromise(0)],
@@ -153,18 +155,19 @@ check('a recording is packed only under the model that played it', () => {
   const packed = (name, model) => {
     for (const sub of ['rec', 'plays', 'src']) mkdirSync(join(dir, sub), { recursive: true });
     writeFileSync(join(dir, 'rec/inputs.sha256'), inputs());
-    writeFileSync(join(dir, `rec/${name}.pay-1.0.1.json`), JSON.stringify({ did: [], log: [['close', '']] }));
-    writeFileSync(join(dir, `rec/${name}.pay-1.0.1.done`), JSON.stringify({ model, end: '' }));
+    writeFileSync(join(dir, `rec/${name}.json`), JSON.stringify({ model, end: '', did: [], log: [['close', '']] }));
     const { status, stderr } = spawnSync(process.execPath, [pack, 'rec'], { cwd: dir, encoding: 'utf8' });
     rmSync(join(dir, 'rec'), { recursive: true });
     return status === 0 ? 'packed' : stderr.match(/was not played by [\w.-]+/)?.[0] ?? stderr;
   };
   const haiku = 'claude-haiku-5-5', sonnet = 'claude-sonnet-5-6'; // Sonnet's runs name Haiku too, for a small job of the program's own.
   try {
-    assert.equal(packed('haiku', [haiku]), 'packed');
-    assert.equal(packed('sonnet', [haiku, sonnet]), 'packed');
-    assert.equal(packed('haiku', [haiku, sonnet]), 'was not played by ' + haiku);
-    assert.equal(packed('sonnet', [haiku]), 'was not played by ' + sonnet);
+    for (const play of ['pay-1.0.1', 'pay-1.0.1.unheard-1']) {
+      assert.equal(packed('haiku.' + play, [haiku]), 'packed');
+      assert.equal(packed('sonnet.' + play, [haiku, sonnet]), 'packed');
+      assert.equal(packed('haiku.' + play, [haiku, sonnet]), 'was not played by ' + haiku);
+      assert.equal(packed('sonnet.' + play, [haiku]), 'was not played by ' + sonnet);
+    }
   } finally {
     rmSync(dir, { recursive: true });
   }

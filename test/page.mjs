@@ -82,7 +82,10 @@ check('the best words get the best score, the worst words a crooked bookcase', a
 });
 check('the results can be read without playing', async p => {
   await p.click('#skip');
-  assert.equal(await p.locator('#all tbody tr:not(.wish)').count(), 15);
+  const played = Object.values(results).flat(3).join('').length, right = (r, k, b) => results[r.id][k].map(c => c[b]).join('').split('1').length - 1;
+  assert.equal(await p.innerText('#all-title'), `All ${rules.length * 3} wordings, ${played} conversations`);
+  assert.deepEqual(await p.locator('#all tbody tr:not(.wish)').evaluateAll(all => all.map(tr => [...tr.cells].map(c => c.innerText).join(' | ') + (tr.className && ' *'))),
+    rules.flatMap(r => r.words.map((text, k) => `${text} | ${right(r, k, 0)}/20 | ${right(r, k, 1)}/20 | ${count(r.id, k)}/40${count(r.id, k) >= count(r.id, best(r.id)) - 3 ? ' *' : ''}`)));
   assert.equal(await active(p), 'all-title');
 });
 check('with Tab and Enter alone it takes few presses to get through a rule', async p => {
@@ -103,8 +106,8 @@ check('a conversation that doesn’t load says so and can be tried again', async
   await pick(p, 0); await p.waitForSelector('#retry');
   await p.unroute('**/plays/pay.json'); await p.click('#retry'); await p.waitForSelector('#read ol');
 }, { errors: true });
-check('an empty file counts as not loaded', async p => {
-  await p.route('**/plays/pay.json', r => r.fulfill({ json: [] })); await p.reload();
+for (const [name, json] of [['an empty', []], ['an incomplete', [{}]]]) check(`${name} file counts as not loaded`, async p => {
+  await p.route('**/plays/pay.json', r => r.fulfill({ json })); await p.reload();
   await pick(p, 0); await p.waitForSelector('#retry');
   await p.unroute('**/plays/pay.json'); await p.click('#retry'); await p.waitForSelector('#read ol');
 });
@@ -143,9 +146,9 @@ check('the story says when it is about other words than the chosen ones', async 
 });
 check('the forty robots are one group, and each says whose conversation it is and how it ended', async p => {
   await pick(p, 0);
+  const names = [1, 2].flatMap(c => ['Small bot', 'Big bot'].flatMap((name, b) => [...results.pay[0][c - 1][b]].map((digit, i) => `${name} and ${customers['pay-' + c].name}, conversation ${i + 1}, ${digit === '1' ? 'right' : 'wrong'}`)));
   assert.equal(await p.getByRole('radiogroup').count(), 1);
-  assert.equal(await p.getByRole('radiogroup').getByRole('radio').count(), 40);
-  assert.equal(await p.locator('[value="1.0.1"]').getAttribute('aria-label'), 'Small bot and Nora, conversation 1, wrong');
+  assert.deepEqual(await p.getByRole('radiogroup', { name: 'Conversations to read' }).getByRole('radio').evaluateAll(all => all.map(x => x.ariaLabel)), names);
 });
 check('a screen reader’s live region stays while its words change', async p => {
   await pick(p, 0); await p.waitForSelector('#read ol');
@@ -153,10 +156,15 @@ check('a screen reader’s live region stays while its words change', async p =>
   await robot(p, '2.1.3'); await p.waitForFunction(() => document.querySelector('#read h3').textContent.includes('conversation 3,'));
   assert.ok(await live.evaluate(node => node.isConnected)); assert.notEqual(await live.innerText(), before);
 });
-check('on a page zoomed to 200%, a conversation opens at its first line', async p => {
-  await pick(p, 0); await p.waitForSelector('#read ol'); await p.click('#open');
-  const top = await p.evaluate(() => document.querySelector('#read').getBoundingClientRect().top);
-  assert.ok(top >= 0 && top < 40, `it starts at ${top}`);
+check('on a page zoomed to 200%, a conversation opens at its first line, every time', async p => {
+  await pick(p, 0); await p.waitForSelector('#read ol');
+  const open = async () => { await p.click('#open'); return p.evaluate(() => [document.querySelector('#read').getBoundingClientRect().top, document.querySelector('#read ol').scrollTop]); };
+  for (const time of ['first', 'again']) {
+    const [top, scrolled] = await open();
+    assert.ok(top >= 0 && top < 40 && scrolled === 0, `${time}: it starts at ${top}, scrolled by ${scrolled}`);
+    await p.evaluate(() => document.querySelector('#read ol').scrollTo(0, 1e4));
+    assert.ok(await p.evaluate(() => document.querySelector('#read ol').scrollTop) > 0, 'there is something to scroll');
+  }
 }, { viewport: { width: 683, height: 384 } });
 check('on a phone every robot is big enough to press, and the conversation is one press away', async p => {
   await pick(p, 0);
