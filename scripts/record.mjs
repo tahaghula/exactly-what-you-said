@@ -47,8 +47,8 @@ const play = ({ id, customer, word }) =>
       try { result = JSON.parse(text); } catch {}
       const { log: said = [], did } = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log)) : {}, used = said.map(l => l[0]);
       fs.rmSync(log, { force: true });
-      // What was said and which model said it stay in one file, so neither can be taken for another's.
-      const save = name => fs.writeFileSync(`${root}${name}.json`, JSON.stringify({ model: Object.keys(result.modelUsage ?? {}), cost: result.total_cost_usd, end: result.result, did, log: said }));
+      // What was said, in which conversation and by which model stay in one file, so that it can't be taken for another one.
+      const save = name => fs.writeFileSync(`${root}${name}.json`, JSON.stringify({ id, model: Object.keys(result.modelUsage ?? {}), cost: result.total_cost_usd, end: result.result, did, log: said }));
       if (!result || result.is_error || !used.length) console.log('not counted, run again:', id, text.slice(0, 200));
       else if (!used.includes('say') && !used.includes('close')) {
         // The bot wrote its answer outside "say", so the customer never got a word. Kept, not counted, played again.

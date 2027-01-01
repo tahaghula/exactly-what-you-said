@@ -152,15 +152,15 @@ check('what the stories say without a number holds too', () => {
 });
 
 // ---- The packer
-check('a recording is packed only under the model that played it', () => {
+check('a recording is packed only as what it is: that model, customer, wording and number', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pack-')), pack = fileURLToPath(new URL('../scripts/pack.mjs', import.meta.url));
-  const packed = (name, model) => {
+  const packed = (name, model, id = name.split('.').slice(0, 4).join('.')) => {
     for (const sub of ['rec', 'plays', 'src']) mkdirSync(join(dir, sub), { recursive: true });
     writeFileSync(join(dir, 'rec/inputs.sha256'), inputs());
-    writeFileSync(join(dir, `rec/${name}.json`), JSON.stringify({ model, end: '', did: [], log: [['close', '']] }));
+    writeFileSync(join(dir, `rec/${name}.json`), JSON.stringify({ id, model, end: '', did: [], log: [['close', '']] }));
     const { status, stderr } = spawnSync(process.execPath, [pack, 'rec'], { cwd: dir, encoding: 'utf8' });
     rmSync(join(dir, 'rec'), { recursive: true });
-    return status === 0 ? 'packed' : stderr.match(/was not played by [\w.-]+/)?.[0] ?? stderr;
+    return status === 0 ? 'packed' : stderr.match(/was not played by [\w.-]+|is the recording of [\w.-]+/)?.[0] ?? stderr;
   };
   const haiku = 'claude-haiku-5-5', sonnet = 'claude-sonnet-5-6'; // Sonnet's runs name Haiku too, for a small job of the program's own.
   try {
@@ -169,6 +169,7 @@ check('a recording is packed only under the model that played it', () => {
       assert.equal(packed('sonnet.' + play, [haiku, sonnet]), 'packed');
       assert.equal(packed('haiku.' + play, [haiku, sonnet]), 'was not played by ' + haiku);
       assert.equal(packed('sonnet.' + play, [haiku]), 'was not played by ' + sonnet);
+      assert.equal(packed('haiku.' + play, [haiku], 'haiku.pay-1.1.1'), 'is the recording of haiku.pay-1.1.1');
     }
   } finally {
     rmSync(dir, { recursive: true });

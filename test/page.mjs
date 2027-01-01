@@ -40,11 +40,13 @@ check('all 15 wordings show their own counts', async p => {
       assert.equal(await p.innerText('#intro'), `Rule ${i + 1} of ${rules.length}`);
       assert.equal(await p.innerText('#verdict'), `${count(r.id, word)} of 40 went the way the shop wanted`);
       assert.equal(await p.locator('.bots .no').count(), 40 - count(r.id, word));
+      assert.deepEqual(await p.locator('.row p b').allInnerTexts(), results[r.id][word].flat().map(digits => `${digits.split('1').length - 1} of ${digits.length}`));
       assert.deepEqual(await p.locator('.bars li > b').allInnerTexts(), [0, 1, 2].map(k => `${count(r.id, k)}/40`));
       await p.click('#next');
     }
     const sum = of => rules.reduce((n, r) => n + count(r.id, of(r.id)), 0), good = rules.filter(r => count(r.id, word) >= count(r.id, best(r.id)) - 3).length;
     assert.equal(await p.innerText('.sum'), `${sum(() => word)} of ${rules.length * 40} conversations went the way the shop wanted. The best words get ${sum(best)}.`);
+    assert.deepEqual(await p.locator('.mine li').evaluateAll(all => all.map(li => [li.children[0].innerText, li.children[1].innerText])), rules.map(r => [r.words[word], `${count(r.id, word)}/40`]));
     assert.ok((await p.innerText('.built')).includes(`You found words that work for ${good} of ${rules.length} rules.`));
     await p.click('#again');
   }

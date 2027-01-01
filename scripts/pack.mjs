@@ -9,9 +9,10 @@ const dir = process.argv[2] + '/';
 const asked = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-6' };
 // Claude Code gives Haiku a small job of its own in a Sonnet run. In a Haiku run nothing else may turn up.
 const played = (model, used) => used.includes(asked[model]) && used.every(name => name === asked[model] || name === asked.haiku);
-// One recording, refused when another model than the one in its name played it.
+// One recording, refused when it is another conversation than its name says, or another model played it.
 function recording(name) {
-  const model = name.split('.')[0], { model: used, did, log, end } = JSON.parse(fs.readFileSync(`${dir}${name}.json`));
+  const model = name.split('.')[0], { id, model: used, did, log, end } = JSON.parse(fs.readFileSync(`${dir}${name}.json`));
+  if (!name.startsWith(id) || !['', '.unheard'].includes(name.slice(id.length).split('-')[0])) throw Error(`${name} is the recording of ${id}`);
   if (!played(model, used)) throw Error(`${name} was not played by ${asked[model]}`);
   return { did, log, end };
 }

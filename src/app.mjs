@@ -57,7 +57,7 @@ function ask(i, focusOn = '#want') {
     </div>`,
     focusOn,
   );
-  recordings(id).catch(() => {});
+  recordings(id);
 }
 
 // ---- 2. See what the bots did with them
